@@ -1,262 +1,143 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AI 图片去水印工具</title>
-<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.16.3/dist/ort.min.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图片去水印工具</title>
 <style>
-  :root{
-    --bg:#f4f5fb; --card:#ffffff; --ink:#1f2430; --sub:#7a8194;
-    --accent:#6c5ce7; --accent2:#a55eea; --ok:#18b86b; --warn:#e67e22; --line:#eceef5;
-  }
-  *{box-sizing:border-box;}
-  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-    background:linear-gradient(180deg,#eef0fb,#f4f5fb 240px);color:var(--ink);min-height:100vh;}
-  .wrap{max-width:1040px;margin:0 auto;padding:26px 16px 60px;}
-  header h1{font-size:24px;margin:0 0 4px;letter-spacing:.5px;}
-  header p{margin:0;color:var(--sub);font-size:14px;}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 30px rgba(60,70,120,.06);}
-  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 16px;}
-  .group{display:flex;gap:6px;align-items:center;background:#f7f8fc;border:1px solid var(--line);border-radius:12px;padding:5px;}
-  .group .lbl{font-size:12px;color:var(--sub);padding:0 6px;}
-  button{font-family:inherit;cursor:pointer;border:none;border-radius:10px;font-size:14px;padding:9px 14px;transition:.15s;}
-  .tbtn{background:#eef0fb;color:#3a3f52;}
-  .tbtn.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 4px 12px rgba(108,92,231,.35);}
-  .tbtn:hover{filter:brightness(1.03);}
-  .ghost{background:#fff;border:1px solid var(--line);color:#3a3f52;}
-  .primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-weight:600;
-    padding:11px 22px;font-size:15px;box-shadow:0 6px 18px rgba(108,92,231,.35);}
-  .primary:disabled{filter:grayscale(.6);opacity:.55;cursor:not-allowed;box-shadow:none;}
-  input[type=range]{width:120px;accent-color:var(--accent);}
-  .stage-card{margin-top:16px;padding:16px;}
-  .stage{position:relative;width:100%;background:#0f1117;border-radius:12px;overflow:hidden;line-height:0;
-    min-height:240px;display:flex;align-items:center;justify-content:center;}
-  .stage canvas{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;}
-  #base{z-index:2;}
-  #result{z-index:1;}
-  #mask{z-index:3;cursor:crosshair;touch-action:none;}
-  .empty{position:relative;z-index:4;color:#9aa3b2;text-align:center;padding:60px 20px;line-height:1.7;}
-  .rect-prev{position:absolute;z-index:5;border:2px dashed #ff5b5b;background:rgba(255,80,80,.18);pointer-events:none;display:none;}
-  .cmp-row{display:flex;align-items:center;gap:12px;margin-top:14px;color:var(--sub);font-size:13px;}
-  .cmp-row input[type=range]{flex:1;}
-  .status{margin-top:12px;font-size:13px;display:flex;align-items:center;gap:8px;min-height:20px;}
-  .dot{width:9px;height:9px;border-radius:50%;background:#c4c8d4;flex:none;}
-  .dot.loading{background:var(--warn);animation:pulse 1s infinite;}
-  .dot.ready{background:var(--ok);}
-  .dot.fallback{background:var(--accent);}
-  @keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
-  .dropzone{margin-top:16px;padding:26px;border:2px dashed #d7dbe8;border-radius:14px;text-align:center;color:var(--sub);
-    background:#fafbff;cursor:pointer;transition:.15s;}
-  .dropzone.drag{border-color:var(--accent);background:#f1eeff;color:var(--accent);}
-  .dropzone b{color:var(--ink);}
-  .footer{margin-top:18px;font-size:12px;color:var(--sub);line-height:1.7;border-top:1px solid var(--line);padding-top:12px;}
-  .hint{font-size:12px;color:var(--sub);margin-top:6px;}
-  .toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(20px);background:#1f2430;color:#fff;
-    padding:10px 18px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:99;}
-  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
-  .badge{display:inline-block;font-size:11px;background:#eef0fb;color:var(--accent);border-radius:6px;padding:2px 8px;margin-left:8px;}
+  :root{ --primary:#4f7cff; --primary-d:#3a63e0; --bg:#f5f7fb; --card:#fff; --line:#e6e9f0; --txt:#222; --sub:#8a90a2; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--txt); }
+  .app{ max-width:860px; margin:0 auto; padding:22px 16px 60px; }
+  header{ display:flex; align-items:baseline; gap:10px; margin-bottom:16px; }
+  header h1{ font-size:22px; margin:0; }
+  header span{ color:var(--sub); font-size:13px; }
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:0 6px 22px rgba(40,60,120,.06); }
+  .drop{ padding:46px 20px; text-align:center; cursor:pointer; transition:.15s; }
+  .drop.drag{ border-color:var(--primary); background:#eef3ff; }
+  .drop .big{ font-size:18px; font-weight:600; }
+  .drop .sub{ color:var(--sub); font-size:13px; margin-top:8px; }
+  .stage{ position:relative; display:inline-block; max-width:100%; line-height:0; border-radius:16px; overflow:hidden; }
+  .stage canvas{ display:block; max-width:100%; height:auto; }
+  #mask{ position:absolute; left:0; top:0; cursor:crosshair; touch-action:none; }
+  #result{ position:absolute; left:0; top:0; }
+  .hint{ position:absolute; left:50%; top:14px; transform:translateX(-50%); background:rgba(0,0,0,.6); color:#fff; font-size:13px; padding:6px 14px; border-radius:20px; pointer-events:none; }
+  .toolbar{ margin-top:14px; padding:14px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+  .toolbar label{ font-size:13px; color:var(--sub); display:flex; align-items:center; gap:6px; }
+  .toolbar input[type=range]{ width:110px; }
+  button{ font:inherit; border:1px solid var(--line); background:#fff; color:var(--txt); padding:9px 14px; border-radius:10px; cursor:pointer; transition:.12s; }
+  button:hover{ border-color:#c7cede; }
+  button:disabled{ opacity:.45; cursor:not-allowed; }
+  button.primary{ background:var(--primary); border-color:var(--primary); color:#fff; font-weight:600; padding:10px 20px; }
+  button.primary:hover:not(:disabled){ background:var(--primary-d); }
+  .adv{ margin-left:auto; }
+  .adv summary{ cursor:pointer; color:var(--sub); font-size:13px; list-style:none; padding:9px 12px; }
+  .adv summary::-webkit-details-marker{ display:none; }
+  .adv-tools{ display:flex; gap:6px; padding:0 12px 10px; }
+  .adv-tools button.active{ background:var(--primary); border-color:var(--primary); color:#fff; }
+  .status{ margin-top:12px; font-size:13px; color:var(--sub); min-height:18px; text-align:center; }
+  #toast{ position:fixed; left:50%; bottom:34px; transform:translateX(-50%) translateY(20px); background:#222; color:#fff; padding:10px 18px; border-radius:22px; font-size:14px; opacity:0; transition:.25s; pointer-events:none; z-index:9; }
+  #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  .hidden{ display:none !important; }
+  footer{ margin-top:24px; font-size:12px; color:var(--sub); text-align:center; line-height:1.7; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>AI 图片去水印工具 <span class="badge">MI-GAN 本地模型</span></h1>
-    <p>上传图片 → 选出水印区域 → 一键去除。AI 模型在你的浏览器里运行，<b>图片不会上传到任何服务器</b>。</p>
-  </header>
+<div class="app">
+  <header><h1>🧽 图片去水印</h1><span>上传 · 涂抹 · 一键清除（全程本地处理）</span></header>
 
-  <div class="card" style="margin-top:18px;">
-    <div class="toolbar">
-      <div class="group" role="group" aria-label="工具">
-        <button class="tbtn active" data-tool="brush" title="画笔涂抹水印">🖌️ 画笔</button>
-        <button class="tbtn" data-tool="eraser" title="橡皮擦除选区">🩹 橡皮</button>
-        <button class="tbtn" data-tool="rect" title="框选一片区域">⬛ 矩形</button>
-        <button class="tbtn" data-tool="wand" title="点击同色水印自动选中">✨ 魔棒</button>
-      </div>
-      <div class="group">
-        <span class="lbl">笔刷</span>
-        <input type="range" id="brushSize" min="4" max="80" value="22" />
-        <span class="lbl" id="brushVal">22</span>
-      </div>
-      <div class="group">
-        <span class="lbl">魔棒容差</span>
-        <input type="range" id="tol" min="5" max="150" value="40" />
-      </div>
-      <button class="ghost" id="clearBtn">清空选区</button>
-      <button class="ghost" id="showMaskBtn">隐藏蒙版</button>
-    </div>
-
-    <div class="stage-card">
-      <div class="stage" id="stage">
-        <div class="empty" id="empty">
-          <div style="font-size:34px;">🖼️</div>
-          <div>还没有图片。点击下方「选择图片」或把图片拖进来。</div>
-        </div>
-        <canvas id="result"></canvas>
-        <canvas id="base"></canvas>
-        <canvas id="mask"></canvas>
-        <div class="rect-prev" id="rectPrev"></div>
-      </div>
-
-      <div class="cmp-row">
-        <span>原图</span>
-        <input type="range" id="cmp" min="0" max="100" value="100" />
-        <span>结果</span>
-        <span class="hint" id="cmpHint">拖动对比</span>
-      </div>
-
-      <div class="status">
-        <span class="dot" id="statusDot"></span>
-        <span id="statusText">准备中…</span>
-      </div>
-
-      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:14px;">
-        <button class="primary" id="inpaintBtn" disabled>✨ 一键去水印</button>
-        <button class="ghost" id="downloadBtn" disabled>⬇️ 下载 PNG</button>
-      </div>
-      <div class="hint">提示：分多次、小块涂抹效果更自然；文字/logo 类水印用「魔棒」点一下往往最省事。</div>
-    </div>
+  <div id="drop" class="card drop">
+    <div class="big">点击或拖拽图片到这里</div>
+    <div class="sub">支持 JPG / PNG / WEBP，图片不会上传，离线也能用</div>
+    <input type="file" id="file" accept="image/*" hidden>
   </div>
 
-  <div class="dropzone" id="dropzone">
-    点击选择图片，或把图片<b>拖到这里</b>（支持 JPG / PNG / WEBP）
-    <input type="file" id="fileInput" accept="image/*" hidden />
+  <div id="stage" class="card stage hidden">
+    <canvas id="base"></canvas>
+    <canvas id="result" class="hidden"></canvas>
+    <canvas id="mask"></canvas>
+    <div id="hint" class="hint">按住鼠标在水印上涂抹</div>
   </div>
 
-  <div class="footer">
-    ⚠️ 请仅对<b>你拥有版权或已获授权</b>的图片使用本工具去除水印，遵守相关法律规定。<br/>
-    技术：MI-GAN（Mask-Aware Image Inpainting）模型经 ONNX Runtime Web 在浏览器本地推理；若模型加载失败会自动降级为经典修复算法。首次使用会从 CDN 下载约 27MB 模型并本地缓存。
+  <div id="toolbar" class="card toolbar hidden">
+    <label>笔刷 <input type="range" id="size" min="4" max="90" value="26"><span id="sizeVal">26</span></label>
+    <button id="undo">撤销</button>
+    <button id="clear">清空</button>
+    <button id="remove" class="primary">🧽 去除水印</button>
+    <button id="compare">按住看原图</button>
+    <button id="download" disabled>下载</button>
+    <details class="adv">
+      <summary>更多工具</summary>
+      <div class="adv-tools">
+        <button data-tool="brush" class="active">画笔</button>
+        <button data-tool="rect">矩形</button>
+        <button data-tool="wand">魔棒</button>
+        <button data-tool="eraser">橡皮</button>
+      </div>
+    </details>
   </div>
+
+  <div id="status" class="status"></div>
+  <div id="toast"></div>
+
+  <footer>
+    本工具在浏览器本地运行，图片不会上传到任何服务器。<br>
+    请仅对您拥有版权或已获授权的图片使用。
+  </footer>
 </div>
-
-<div class="toast" id="toast"></div>
 
 <script>
 /* ===================== 元素 ===================== */
-const $ = id => document.getElementById(id);
-const stage=$('stage'), empty=$('empty');
+const $=id=>document.getElementById(id);
 const baseCanvas=$('base'), resultCanvas=$('result'), maskCanvas=$('mask');
 const baseCtx=baseCanvas.getContext('2d'), resultCtx=resultCanvas.getContext('2d'), maskCtx=maskCanvas.getContext('2d');
-const rectPrev=$('rectPrev'), cmp=$('cmp'), fileInput=$('fileInput'), dropzone=$('dropzone');
-const brushSize=$('brushSize'), tol=$('tol'), brushVal=$('brushVal');
-const statusDot=$('statusDot'), statusText=$('statusText');
-let baseImg=null, W=0, H=0, hasResult=false, showMask=true, busy=false;
+const drop=$('drop'), fileInput=$('file'), stage=$('stage'), toolbar=$('toolbar'), statusEl=$('status'), hint=$('hint');
+const size=$('size'), sizeVal=$('sizeVal');
 
-/* ===================== 模型配置 ===================== */
-// 模型拆分为多块托管在仓库（GitHub API 单 blob 有体积限制），浏览器端自动拼接；备用单文件来自 HuggingFace
-const MODEL_PART_BASE = "https://cdn.jsdelivr.net/gh/1348596114/watermark-remover@main/models/part_";
-const MODEL_FALLBACK  = "https://huggingface.co/andraniksargsyan/migan/resolve/main/migan_pipeline_v2.onnx";
-const ORT_WASM = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.16.3/dist/";
-const MAXDIM = 1600; // 大模型推理时的最大边长（超限自动缩放，保证不卡顿）
+let baseImg=null, W=0, H=0, busy=false, tool='brush', maskStack=[];
+const MAXDIM=1400;
 
-let session=null, modelLoadPromise=null;
-
-/* ===================== 状态 / 提示 ===================== */
-function setStatus(kind, text){ statusDot.className='dot '+kind; statusText.textContent=text; }
-function setBusy(b){ busy=b; $('inpaintBtn').disabled=b||!baseImg; if(b) $('inpaintBtn').textContent='⏳ 处理中…'; else $('inpaintBtn').textContent='✨ 一键去水印'; }
-let toastTimer=null;
-function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),1800); }
-
-/* ===================== IndexedDB 缓存模型 ===================== */
-const DB='wmcache', STORE='models';
-function idbOpen(){ return new Promise((res)=>{ try{ const r=indexedDB.open(DB,1); r.onupgradeneeded=()=>{ if(!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE); }; r.onsuccess=()=>res(r.result); r.onerror=()=>res(null);}catch(e){res(null);} }); }
-async function idbGet(k){ const db=await idbOpen(); if(!db) return null; return new Promise((res)=>{ try{ const tx=db.transaction(STORE,'readonly'); const g=tx.objectStore(STORE).get(k); g.onsuccess=()=>res(g.result?g.result.buf:null); g.onerror=()=>res(null);}catch(e){res(null);} }); }
-async function idbSet(k,buf){ const db=await idbOpen(); if(!db) return; return new Promise((res)=>{ try{ const tx=db.transaction(STORE,'readwrite'); tx.objectStore(STORE).put({buf},k); tx.oncomplete=()=>res(); tx.onerror=()=>res();}catch(e){res();} }); }
-
-async function fetchBuf(urls){ let last; for(const u of urls){ try{ const r=await fetch(u); if(!r.ok) throw new Error('HTTP '+r.status); return await r.arrayBuffer(); }catch(e){ last=e; } } throw last; }
-
-// 从 jsDelivr 分块拉取并拼接模型；任一块失败则回退到 HuggingFace 单文件
-async function getModelBuffer(){
-  try{
-    const parts=[];
-    for(let i=0;i<60;i++){
-      const r=await fetch(MODEL_PART_BASE+i+'.bin');
-      if(!r.ok) break;
-      parts.push(new Uint8Array(await r.arrayBuffer()));
-    }
-    if(parts.length){
-      const total=parts.reduce((a,p)=>a+p.length,0);
-      const buf=new Uint8Array(total); let off=0;
-      for(const p of parts){ buf.set(p,off); off+=p.length; }
-      console.log('模型分块加载完成，块数=',parts.length,'字节=',total);
-      return buf.buffer;
-    }
-  }catch(e){ console.warn('分块加载失败，尝试备用地址',e); }
-  return await fetchBuf([MODEL_FALLBACK]);
-}
-
-async function ensureSession(){
-  if(session) return session;
-  if(modelLoadPromise) return modelLoadPromise;
-  modelLoadPromise=(async()=>{
-    if(typeof ort==='undefined') throw new Error('onnxruntime-web 未加载');
-    setStatus('loading','正在加载 AI 模型（首次约 27MB，之后本地缓存）…');
-    let buf=await idbGet('migan');
-    if(!buf){ buf=await getModelBuffer(); await idbSet('migan',buf); }
-    ort.env.wasm.wasmPaths=ORT_WASM;
-    session=await ort.InferenceSession.create(buf,{executionProviders:['wasm']});
-    setStatus('ready','✅ AI 模型已就绪（去水印将使用 AI）');
-    return session;
-  })();
-  return modelLoadPromise;
-}
+function setStatus(t){ statusEl.textContent=t||''; }
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('show'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('show'),1600); }
 
 /* ===================== 上传图片 ===================== */
 function loadImageFile(file){
   if(!file || !file.type.startsWith('image/')){ toast('请选择图片文件'); return; }
-  const url=URL.createObjectURL(file);
-  const img=new Image();
+  const url=URL.createObjectURL(file); const img=new Image();
   img.onload=()=>{
     baseImg=img; W=img.naturalWidth; H=img.naturalHeight;
-    [baseCanvas,resultCanvas,maskCanvas].forEach(c=>{c.width=W;c.height=H;});
+    [baseCanvas,resultCanvas,maskCanvas].forEach(c=>{ c.width=W; c.height=H; });
     baseCtx.clearRect(0,0,W,H); baseCtx.drawImage(img,0,0);
-    maskCtx.clearRect(0,0,W,H);
-    resultCtx.clearRect(0,0,W,H);
-    hasResult=false; empty.style.display='none';
-    cmp.value=100; baseCanvas.style.clipPath='inset(0 0% 0 0)';
-    $('inpaintBtn').disabled=false; $('downloadBtn').disabled=true;
-    setStatus('','就绪：选出水印区域后点「一键去水印」');
-    ensureSession().catch(e=>{ console.warn(e); setStatus('fallback','AI 模型加载失败，将使用本地算法兜底'); });
+    maskCtx.clearRect(0,0,W,H); resultCtx.clearRect(0,0,W,H);
+    resultCanvas.classList.add('hidden'); maskCanvas.classList.remove('hidden');
+    drop.classList.add('hidden'); stage.classList.remove('hidden'); toolbar.classList.remove('hidden');
+    hint.style.display='block'; maskStack=[];
+    $('download').disabled=true; $('remove').disabled=false;
+    setStatus('用画笔在水印上涂抹，然后点「🧽 去除水印」');
   };
-  img.onerror=()=>toast('图片加载失败');
-  img.src=url;
+  img.onerror=()=>toast('图片加载失败'); img.src=url;
 }
-dropzone.onclick=()=>fileInput.click();
+drop.onclick=()=>fileInput.click();
 fileInput.onchange=e=>{ if(e.target.files[0]) loadImageFile(e.target.files[0]); };
-['dragenter','dragover'].forEach(ev=>dropzone.addEventListener(ev,e=>{e.preventDefault();dropzone.classList.add('drag');}));
-['dragleave','drop'].forEach(ev=>dropzone.addEventListener(ev,e=>{e.preventDefault();dropzone.classList.remove('drag');}));
-dropzone.addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) loadImageFile(f); });
-
-/* ===================== 对比滑块 ===================== */
-cmp.oninput=()=>{ const p=+cmp.value; baseCanvas.style.clipPath='inset(0 '+(100-p)+'% 0 0)'; };
-
-/* ===================== 工具切换 ===================== */
-let tool='brush';
-document.querySelectorAll('[data-tool]').forEach(b=>{
-  b.onclick=()=>{ document.querySelectorAll('[data-tool]').forEach(x=>x.classList.remove('active')); b.classList.add('active'); tool=b.dataset.tool; };
-});
-brushSize.oninput=()=>brushVal.textContent=brushSize.value;
-$('clearBtn').onclick=()=>{ maskCtx.clearRect(0,0,W,H); toast('已清空选区'); };
-$('showMaskBtn').onclick=()=>{ showMask=!showMask; maskCanvas.style.display=showMask?'block':'none'; $('showMaskBtn').textContent=showMask?'隐藏蒙版':'显示蒙版'; };
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('drag');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('drag');}));
+drop.addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) loadImageFile(f); });
 
 /* ===================== 蒙版绘制 ===================== */
-function toCanvasXY(e){
-  const r=maskCanvas.getBoundingClientRect();
-  const x=(e.clientX-r.left)/r.width*W, y=(e.clientY-r.top)/r.height*H;
-  return [x,y];
-}
+function toCanvasXY(e){ const r=maskCanvas.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*W, (e.clientY-r.top)/r.height*H]; }
 let drawing=false, lastPt=null, rectStart=null;
+function pushUndo(){ try{ maskStack.push(maskCtx.getImageData(0,0,W,H)); if(maskStack.length>12) maskStack.shift(); }catch(e){} }
 maskCanvas.addEventListener('pointerdown',e=>{
   if(!baseImg) return; maskCanvas.setPointerCapture(e.pointerId);
   const [x,y]=toCanvasXY(e);
   if(tool==='brush'||tool==='eraser'){
+    pushUndo();
     drawing=true; lastPt=[x,y];
-    maskCtx.globalCompositeOperation = tool==='eraser'?'destination-out':'source-over';
-    maskCtx.strokeStyle='rgba(255,55,55,0.6)'; maskCtx.lineWidth=+brushSize.value; maskCtx.lineCap='round'; maskCtx.lineJoin='round';
+    maskCtx.globalCompositeOperation=tool==='eraser'?'destination-out':'source-over';
+    maskCtx.strokeStyle='rgba(255,55,55,0.6)'; maskCtx.lineWidth=+size.value; maskCtx.lineCap='round'; maskCtx.lineJoin='round';
     maskCtx.beginPath(); maskCtx.moveTo(x,y); maskCtx.lineTo(x+0.01,y); maskCtx.stroke();
   } else if(tool==='rect'){
-    rectStart=[x,y]; rectPrev.style.display='block';
-    rectPrev.style.left='0px'; rectPrev.style.top='0px'; rectPrev.style.width='0px'; rectPrev.style.height='0px';
+    rectStart=[x,y];
   } else if(tool==='wand'){
     magicWand(Math.round(x),Math.round(y));
   }
@@ -266,11 +147,6 @@ maskCanvas.addEventListener('pointermove',e=>{
   const [x,y]=toCanvasXY(e);
   if(tool==='brush'||tool==='eraser'){
     maskCtx.beginPath(); maskCtx.moveTo(lastPt[0],lastPt[1]); maskCtx.lineTo(x,y); maskCtx.stroke(); lastPt=[x,y];
-  } else if(tool==='rect'&&rectStart){
-    const rx=Math.min(rectStart[0],x), ry=Math.min(rectStart[1],y), rw=Math.abs(x-rectStart[0]), rh=Math.abs(y-rectStart[1]);
-    const r=maskCanvas.getBoundingClientRect();
-    rectPrev.style.left=(rx/W*r.width)+'px'; rectPrev.style.top=(ry/H*r.height)+'px';
-    rectPrev.style.width=(rw/W*r.width)+'px'; rectPrev.style.height=(rh/H*r.height)+'px';
   }
 });
 maskCanvas.addEventListener('pointerup',e=>{
@@ -278,20 +154,24 @@ maskCanvas.addEventListener('pointerup',e=>{
   if(tool==='rect'&&rectStart){
     const rx=Math.round(Math.min(rectStart[0],x)), ry=Math.round(Math.min(rectStart[1],y));
     const rw=Math.round(Math.abs(x-rectStart[0])), rh=Math.round(Math.abs(y-rectStart[1]));
-    maskCtx.globalCompositeOperation='source-over'; maskCtx.fillStyle='rgba(255,55,55,0.6)';
-    maskCtx.fillRect(rx,ry,rw,rh); rectPrev.style.display='none'; rectStart=null;
+    maskCtx.globalCompositeOperation='source-over'; maskCtx.fillStyle='rgba(255,55,55,0.6)'; maskCtx.fillRect(rx,ry,rw,rh); rectStart=null;
   }
-  drawing=false; lastPt=null;
+  drawing=false; lastPt=null; hint.style.display='none';
 });
+$('undo').onclick=()=>{ if(maskStack.length){ maskCtx.putImageData(maskStack.pop(),0,0); } };
+$('clear').onclick=()=>{ maskCtx.clearRect(0,0,W,H); maskStack=[]; };
+document.querySelectorAll('[data-tool]').forEach(b=>{
+  b.onclick=()=>{ document.querySelectorAll('[data-tool]').forEach(x=>x.classList.remove('active')); b.classList.add('active'); tool=b.dataset.tool; };
+});
+size.oninput=()=>sizeVal.textContent=size.value;
 
-/* 魔棒：基于原图颜色相似度泛洪填充选区 */
 function magicWand(x,y){
   x=Math.max(0,Math.min(W-1,x)); y=Math.max(0,Math.min(H-1,y));
   const base=baseCtx.getImageData(0,0,W,H).data;
-  const tol=+tol.value; const si=(y*W+x)*4;
-  const tr=base[si],tg=base[si+1],tb=base[si+2];
+  const tol=40; const si=(y*W+x)*4, tr=base[si],tg=base[si+1],tb=base[si+2];
   const md=maskCtx.getImageData(0,0,W,H); const d=md.data;
   const stack=[[x,y]], seen=new Uint8Array(W*H);
+  pushUndo();
   while(stack.length){
     const [cx,cy]=stack.pop();
     if(cx<0||cy<0||cx>=W||cy>=H) continue;
@@ -301,41 +181,10 @@ function magicWand(x,y){
     d[p]=255; d[p+1]=55; d[p+2]=55; d[p+3]=150;
     stack.push([cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]);
   }
-  maskCtx.putImageData(md,0,0);
+  maskCtx.putImageData(md,0,0); hint.style.display='none';
 }
 
-/* ===================== 选区统计 ===================== */
-function getMaskNative(){
-  const m=maskCtx.getImageData(0,0,W,H).data;
-  const mask=new Uint8Array(W*H); let cnt=0;
-  for(let i=0;i<W*H;i++){ if(m[i*4+3]>40){ mask[i]=1; cnt++; } }
-  return {mask,cnt};
-}
-
-/* ===================== AI 推理 (MI-GAN) ===================== */
-async function inpaintAI(session){
-  const scale=Math.min(1, MAXDIM/Math.max(W,H));
-  const w=Math.max(1,Math.round(W*scale)), h=Math.max(1,Math.round(H*scale));
-  const ic=document.createElement('canvas'); ic.width=w; ic.height=h; const ictx=ic.getContext('2d'); ictx.drawImage(baseImg,0,0,w,h);
-  const id=ictx.getImageData(0,0,w,h).data;
-  const imgCHW=new Uint8Array(3*w*h);
-  for(let i=0,p=0;i<id.length;i+=4){ imgCHW[p]=id[i]; imgCHW[w*h+p]=id[i+1]; imgCHW[2*w*h+p]=id[i+2]; p++; }
-  const mc=document.createElement('canvas'); mc.width=w; mc.height=h; const mctx=mc.getContext('2d'); mctx.drawImage(maskCanvas,0,0,w,h);
-  const md=mctx.getImageData(0,0,w,h).data; const maskCHW=new Uint8Array(w*h);
-  for(let i=0,p=0;i<md.length;i+=4){ maskCHW[p++]= md[i*4+3]>40?255:0; }
-  const imgT=new ort.Tensor('uint8',imgCHW,[1,3,h,w]);
-  const maskT=new ort.Tensor('uint8',maskCHW,[1,1,h,w]);
-  const feeds={}; feeds[session.inputNames[0]]=imgT; feeds[session.inputNames[1]]=maskT;
-  const res=await session.run(feeds);
-  const out=res[session.outputNames[0]].data;
-  const oc=document.createElement('canvas'); oc.width=w; oc.height=h; const octx=oc.getContext('2d');
-  const oid=octx.createImageData(w,h); const od=oid.data; const N=w*h;
-  for(let i=0;i<N;i++){ od[i*4]=out[i]; od[i*4+1]=out[N+i]; od[i*4+2]=out[2*N+i]; od[i*4+3]=255; }
-  octx.putImageData(oid,0,0);
-  return oc;
-}
-
-/* ===================== 降级：Telea 经典修复 ===================== */
+/* ===================== Telea 经典修复（已验证可用） ===================== */
 class MinHeap{
   constructor(){ this.a=[]; }
   size(){ return this.a.length; }
@@ -376,9 +225,8 @@ function inpaintTelea(src, W, H, mask){
     const l=(qx-1>=0&&done[LL(qx-1,qy)])?orig[i4-4+ch]:orig[i4+ch];
     const d=(qy+1<bh&&done[LL(qx,qy+1)])?orig[i4+4*bw+ch]:orig[i4+ch];
     const u=(qy-1>=0&&done[LL(qx,qy-1)])?orig[i4-4*bw+ch]:orig[i4+ch];
-    return [r-l,d-u];
+    return [r-l, d-u];
   }
-  let filled=0;
   while(heap.size()>0){
     const p=heap.pop(); if(done[p]) continue;
     const px=p%bw, py=(p-px)/bw;
@@ -398,7 +246,7 @@ function inpaintTelea(src, W, H, mask){
     const p4=p*4;
     if(wsum>0){ out[p4]=c0/wsum; out[p4+1]=c1/wsum; out[p4+2]=c2/wsum; out[p4+3]=c3/wsum; conf[p]=cs/wsum; }
     else { out[p4]=out[p4+1]=out[p4+2]=out[p4+3]=0; }
-    done[p]=1; filled++;
+    done[p]=1;
     for(const [dx,dy] of NB){
       const qx=px+dx, qy=py+dy; if(qx<0||qy<0||qx>=bw||qy>=bh) continue;
       const q=LL(qx,qy); if(done[q]) continue;
@@ -411,7 +259,7 @@ function inpaintTelea(src, W, H, mask){
   }
   return true;
 }
-async function inpaintTeleaPath(){
+function inpaintTeleaPath(){
   const scale=Math.min(1, MAXDIM/Math.max(W,H));
   const w=Math.max(1,Math.round(W*scale)), h=Math.max(1,Math.round(H*scale));
   const ic=document.createElement('canvas'); ic.width=w; ic.height=h; const ictx=ic.getContext('2d'); ictx.drawImage(baseImg,0,0,w,h);
@@ -428,33 +276,38 @@ async function inpaintTeleaPath(){
   return oc;
 }
 
-/* ===================== 执行 ===================== */
-$('inpaintBtn').onclick=async()=>{
+/* ===================== 执行去水印 ===================== */
+$('remove').onclick=()=>{
   if(!baseImg||busy) return;
-  const {mask,cnt}=getMaskNative();
-  if(cnt===0){ toast('请先用工具选出水印区域'); return; }
-  if(cnt>W*H*0.6 && !confirm('选区过大（>60% 画面），修复效果可能不理想，仍要继续？')) return;
-  setBusy(true);
-  try{
-    let oc;
-    try{ const s=await ensureSession(); setStatus('running','AI 修复中…'); oc=await inpaintAI(s); }
-    catch(e){ console.warn('AI 失败，降级：',e); setStatus('fallback','AI 不可用，已用本地算法修复'); oc=await inpaintTeleaPath(); }
-    resultCanvas.width=W; resultCanvas.height=H;
-    resultCtx.imageSmoothingEnabled=true; resultCtx.clearRect(0,0,W,H); resultCtx.drawImage(oc,0,0,W,H);
-    hasResult=true; $('downloadBtn').disabled=false;
-    cmp.value=55; baseCanvas.style.clipPath='inset(0 45% 0 0)';
-    setStatus('ready','✅ 完成！拖动上方滑块对比，或下载结果');
-    toast('去水印完成');
-  }catch(err){ console.error(err); toast('处理出错：'+err.message); setStatus('','出错了，请重试'); }
-  finally{ setBusy(false); }
+  const m=maskCtx.getImageData(0,0,W,H).data; let cnt=0;
+  for(let i=3;i<m.length;i+=4) if(m[i]>40) cnt++;
+  if(cnt===0){ toast('请先在水印上涂抹'); return; }
+  busy=true; $('remove').disabled=true; setStatus('修复中…');
+  setTimeout(()=>{
+    try{
+      const oc=inpaintTeleaPath();
+      resultCanvas.width=W; resultCanvas.height=H;
+      resultCtx.imageSmoothingEnabled=true; resultCtx.clearRect(0,0,W,H); resultCtx.drawImage(oc,0,0,W,H);
+      resultCanvas.classList.remove('hidden'); maskCanvas.classList.add('hidden');
+      hint.style.display='none'; $('download').disabled=false;
+      setStatus('✅ 完成！按住「看原图」对比，或点「下载」');
+      toast('去水印完成');
+    }catch(err){ console.error(err); toast('处理出错：'+err.message); setStatus(''); }
+    finally{ busy=false; $('remove').disabled=false; }
+  },30);
 };
 
-$('downloadBtn').onclick=()=>{
-  if(!hasResult) return;
+/* ===================== 对比 / 下载 ===================== */
+const cmp=$('compare');
+cmp.addEventListener('pointerdown',()=>resultCanvas.classList.add('hidden'));
+cmp.addEventListener('pointerup',()=>resultCanvas.classList.remove('hidden'));
+cmp.addEventListener('pointerleave',()=>resultCanvas.classList.remove('hidden'));
+$('download').onclick=()=>{
+  if($('download').disabled) return;
   const a=document.createElement('a'); a.download='watermark-removed.png'; a.href=resultCanvas.toDataURL('image/png'); a.click();
 };
 
-setStatus('','就绪');
+setStatus('');
 </script>
 </body>
 </html>
